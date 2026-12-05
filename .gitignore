@@ -25,6 +25,7 @@ volumes/
 backup*/
 *.tar
 *.tar.gz
+!seed/n8n_data_clean.tar.gz
 *.tgz
 *.zip
 *.sqlite

@@ -30,6 +30,7 @@ n8n (:5678 • SQLite + community node n8n-nodes-waha)
 | --- | --- |
 | `docker-compose.yml` | Stack local padrão (Windows/macOS) — `redis`, `waha`, `n8n` (e `postgres` com PGVector opcional sob `--profile pgvector`) |
 | `docker-compose.linux.yml` / `.arm.yml` | Variantes prontas para Linux AMD64 e Apple Silicon / ARM64 |
+| `seed/n8n_data_clean.tar.gz` | Instância limpa pré-configurada do n8n (`2,27 MB`): **Data Table `Base Conhecimento UEG` já populada (1.690 trechos)**, 3 workflows vinculados, `n8n-nodes-waha` instalado e Redis/WAHA prontos — **ZERO chaves de API, ZERO login pessoal e ZERO WhatsApp** |
 | `workflows/` | Os 3 workflows n8n **sanitizados e prontos para `git diff`** |
 | `config/credentials_template.json` | Apenas credenciais locais Docker (**Redis** e **WAHA sem chave**) — sem nenhuma API Key de IA |
 | `config/mcp_config.example.json` | Modelo para integrar o Antigravity ao `n8n-mcp` localmente |
@@ -46,7 +47,7 @@ n8n (:5678 • SQLite + community node n8n-nodes-waha)
 - **Docker Desktop** (Windows/macOS) ou **Docker Engine + Compose v2** (Linux)
 - **Git** e **Python 3.10+** (usado pelo sanitizador ao versionar workflows)
 
-### 1. Inicializar stack + instalar `n8n-nodes-waha` + importar workflows
+### 1. Inicializar stack já com a Base UEG + Sync Drive prontos (1 comando)
 - **Windows (PowerShell):**
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\scripts\subir_ambiente.ps1
@@ -61,21 +62,21 @@ n8n (:5678 • SQLite + community node n8n-nodes-waha)
   chmod +x scripts/*.sh
   ./scripts/subir_ambiente.sh --arm
   ```
+*(Dica: passe `-ResetarBase` no Windows ou `--resetar-base` no Linux/Mac se quiser zerar o volume do n8n de volta para o estado inicial limpo.)*
 
-### 2. Configuração inicial pessoal (5 minutos, apenas na 1ª vez)
-1. **Criar sua conta local no n8n:** acesse `http://localhost:5678` e faça o cadastro local.
-2. **Criar a Data Table `Base Conhecimento UEG`:**
-   - Em **Data Tables**, crie a tabela **`Base Conhecimento UEG`** importando `data/base_conhecimento_ueg.csv` (colunas `file_id`, `titulo`, `chunk_index`, `conteudo`).
-   - Nos workflows **`Consultar Base UEG`** e **`Sincronizar Base UEG`**, aponte os nós de Data Table para a tabela criada e salve/publique ambos.
-   - *(Opcional)* Clique em **Execute** no `Sincronizar Base UEG` para baixar a versão mais recente dos `.md` diretamente da pasta pública do Google Drive.
-3. **Configurar SUA chave de IA (LLM):**
-   - Abra o workflow **`WhatsApp`**, selecione o nó do modelo de linguagem (**Google Gemini Chat Model**, ou substitua por **Groq** / **Ollama**) e vincule **sua própria API Key**.
-   - Verifique se a ferramenta `consultar_base_ueg` está apontando para o sub-workflow `Consultar Base UEG`.
-4. **Conectar SEU WhatsApp de testes no WAHA:**
-   - Acesse `http://localhost:3000/dashboard`.
-   - Clique em **Add Worker** (`http://localhost:3000`, sem API Key), inicie a sessão `default` e leia o QR Code com um número de testes.
+### 2. O que o novo desenvolvedor precisa configurar (apenas seus acessos pessoais!)
+Você **não** precisa criar a Data Table, nem importar CSV, nem instalar `n8n-nodes-waha`, nem configurar Redis/WAHA ou vincular workflows — tudo isso já vem pronto! Faça apenas:
+
+1. **Criar sua conta local no n8n:** acesse `http://localhost:5678` e preencha a tela inicial de cadastro do dono (*Set up owner account*). Assim que entrar, você já verá:
+   - Data Table **`Base Conhecimento UEG`** com **1.690 trechos** dos 195 `.md` da UEG prontos.
+   - **`Sincronizar Base UEG`** publicado (atualiza automaticamente do Google Drive a cada 6h ou clicando em *Execute*).
+   - **`Consultar Base UEG`** publicado e já vinculado ao **`WhatsApp`**.
+2. **Adicionar SUA chave de IA (LLM):**
+   - Abra o workflow **`WhatsApp`**, clique no nó do modelo de linguagem (**Google Gemini Chat Model**, ou troque por **Groq** / **Ollama**) e cadastre **sua própria API Key**.
+3. **Conectar SEU WhatsApp de testes no WAHA:**
+   - Acesse `http://localhost:3000/dashboard`, clique em **Add Worker** (`http://localhost:3000`, sem API Key), inicie a sessão `default` e leia o QR Code com um número de testes.
    - *(Não adicione webhook na sessão — `WHATSAPP_HOOK_URL` já está configurado globalmente no `docker-compose.yml` para evitar duplicidade!)*
-5. **Ativar o bot:** no n8n, publique/ative o workflow **`WhatsApp`**.
+4. **Ativar o bot:** no n8n, clique em **Publish / Active** no workflow **`WhatsApp`**.
 
 ---
 

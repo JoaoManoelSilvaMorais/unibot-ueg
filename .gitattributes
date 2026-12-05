@@ -6,3 +6,4 @@
 *.py text eol=lf
 *.pptx binary
 *.png binary
+*.tar.gz binary

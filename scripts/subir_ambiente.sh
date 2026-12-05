@@ -1,32 +1,37 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Inicializa o ambiente limpo de desenvolvimento do UniBOT (UEG) em Linux/macOS.
+# Inicializa o ambiente pronto do UniBOT (UEG) em Linux/macOS — sem chaves de API nem login de WhatsApp.
 # Uso:
-#   ./scripts/subir_ambiente.sh           (padrao: docker-compose.yml)
-#   ./scripts/subir_ambiente.sh --linux   (docker-compose.linux.yml)
-#   ./scripts/subir_ambiente.sh --arm     (docker-compose.arm.yml)
+#   ./scripts/subir_ambiente.sh                    (padrao: docker-compose.yml)
+#   ./scripts/subir_ambiente.sh --linux            (docker-compose.linux.yml)
+#   ./scripts/subir_ambiente.sh --arm              (docker-compose.arm.yml)
+#   ./scripts/subir_ambiente.sh --resetar-base     (reseta o volume n8n_data para o seed limpo)
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+SEED_DIR="$ROOT/seed"
+SEED_FILE="$SEED_DIR/n8n_data_clean.tar.gz"
 COMPOSE_FILE="docker-compose.yml"
+RESET_BASE=false
+N8N_VOLUME="unibot-ueg_n8n_data"
 
 for arg in "$@"; do
   case "$arg" in
     --linux) COMPOSE_FILE="docker-compose.linux.yml" ;;
     --arm) COMPOSE_FILE="docker-compose.arm.yml" ;;
+    --resetar-base) RESET_BASE=true ;;
     *) echo "Opcao desconhecida: $arg"; exit 1 ;;
   esac
 done
 
 COMPOSE_PATH="$ROOT/$COMPOSE_FILE"
-N8N_CONTAINER="unibot-ueg-n8n-1"
 
-echo "=========================================================="
-echo "  UniBOT (UEG) - Setup de Ambiente para Desenvolvedores   "
-echo "=========================================================="
+echo "============================================================"
+echo "  UniBOT (UEG) - Setup Pronto para Novos Desenvolvedores    "
+echo "============================================================"
 
-echo "[1/5] Verificando Docker..."
+echo "[1/4] Verificando Docker..."
 docker info >/dev/null
 
 if [ ! -f "$ROOT/.env" ] && [ -f "$ROOT/.env.example" ]; then
@@ -34,37 +39,34 @@ if [ ! -f "$ROOT/.env" ] && [ -f "$ROOT/.env.example" ]; then
   echo "  -> .env criado a partir de .env.example"
 fi
 
-echo "[2/5] Subindo containers Docker (redis, waha, n8n)..."
-docker compose -f "$COMPOSE_PATH" up -d
-
-echo "[3/5] Aguardando n8n inicializar em http://localhost:5678..."
-for _ in $(seq 1 45); do
-  if curl -fsS "http://localhost:5678/healthz" >/dev/null 2>&1; then
-    break
-  fi
-  sleep 2
-done
-
-echo "[4/5] Verificando/instalando community node n8n-nodes-waha..."
-if ! docker exec "$N8N_CONTAINER" test -d /home/node/.n8n/nodes/node_modules/n8n-nodes-waha; then
-  docker exec "$N8N_CONTAINER" sh -c "mkdir -p /home/node/.n8n/nodes && cd /home/node/.n8n/nodes && (npm init -y >/dev/null 2>&1 || true) && npm install n8n-nodes-waha"
-  echo "  -> Reiniciando n8n para carregar o node WAHA..."
-  docker compose -f "$COMPOSE_PATH" restart n8n >/dev/null
-  sleep 6
+echo "[2/4] Verificando volume $N8N_VOLUME..."
+VOL_EXISTS=false
+if docker volume ls --format '{{.Name}}' | grep -qx "$N8N_VOLUME"; then
+  VOL_EXISTS=true
 fi
 
-echo "[5/5] Importando credenciais locais (sem chaves LLM) e workflows versionados..."
-docker exec "$N8N_CONTAINER" sh -c "rm -rf /tmp/unibot_seed && mkdir -p /tmp/unibot_seed/workflows"
-docker cp "$ROOT/config/credentials_template.json" "$N8N_CONTAINER:/tmp/unibot_seed/credentials_template.json"
-docker cp "$ROOT/workflows/." "$N8N_CONTAINER:/tmp/unibot_seed/workflows/"
+if [ "$RESET_BASE" = true ] || [ "$VOL_EXISTS" = false ]; then
+  if [ ! -f "$SEED_FILE" ]; then
+    echo "ERRO: $SEED_FILE nao encontrado."
+    exit 1
+  fi
+  echo "[3/4] Carregando instancia limpa pre-configurada (Base UEG 1.690 trechos + Drive Sync + n8n-nodes-waha)..."
+  docker compose -f "$COMPOSE_PATH" stop n8n >/dev/null 2>&1 || true
+  docker pull redis:latest >/dev/null
+  docker volume create "$N8N_VOLUME" >/dev/null
+  docker run --rm \
+    -v "$N8N_VOLUME:/target" \
+    -v "$SEED_DIR:/seed:ro" \
+    redis:latest sh -c "find /target -mindepth 1 -delete && tar -xzf /seed/n8n_data_clean.tar.gz -C /target && chown -R 1000:1000 /target"
+else
+  echo "[3/4] Volume $N8N_VOLUME ja existe (preservando dados locais). Use --resetar-base para resetar."
+fi
 
-docker exec "$N8N_CONTAINER" n8n import:credentials --input=/tmp/unibot_seed/credentials_template.json >/dev/null
-docker exec "$N8N_CONTAINER" n8n import:workflow --separate --input=/tmp/unibot_seed/workflows >/dev/null
-docker exec "$N8N_CONTAINER" sh -c "rm -rf /tmp/unibot_seed"
+echo "[4/4] Subindo containers Docker (redis, waha, n8n)..."
+docker compose -f "$COMPOSE_PATH" up -d
 
 echo ""
-echo "Ambiente UniBOT pronto!"
-echo "  n8n:            http://localhost:5678"
-echo "  WAHA Dashboard: http://localhost:3000/dashboard"
+echo "UniBOT pronto! Data Table 'Base Conhecimento UEG' (1.690 trechos) e Sync Drive ja configurados."
+echo "  n8n:            http://localhost:5678  (crie SUA conta local + coloque SUA chave de IA)"
+echo "  WAHA Dashboard: http://localhost:3000/dashboard  (leia SEU QR Code de testes)"
 echo "  Redis:          localhost:6379 (senha: default)"
-echo "Consulte o README.md para conectar sua chave de IA e seu QR Code de testes."
