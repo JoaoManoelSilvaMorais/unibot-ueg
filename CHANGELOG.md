@@ -35,6 +35,8 @@ Todas as alterações relevantes do projeto UniBOT são documentadas neste arqui
   - Atualização automática a cada 6 horas (e gatilho manual) via `embeddedfolderview` do Google Drive (superando o teto de 50 arquivos para capturar todos os **195 arquivos `.md`** sem OAuth), download em lotes de 10 (`200ms`), chunking (`3.000` chars / `300` overlap) e troca atômica na Data Table (**1.690 trechos**).
 - **Instância Pré-Configurada Limpa (`seed/n8n_data_clean.tar.gz`):**
   - Volume seed sanitizado e validado em container isolado contendo a Data Table `Base Conhecimento UEG` já criada e populada com **1.690 trechos**, workflows `Sincronizar Base UEG` e `Consultar Base UEG` publicados e vinculados, `n8n-nodes-waha` pré-instalado e credenciais locais Redis/WAHA sob nova chave de encriptação — **zero chaves de API, zero histórico pessoal e zero sessão WhatsApp**.
+- **Conversor Oficial de PDFs com OCR (`tools/pdf-para-markdown/`):**
+  - Pipeline unificado ([converter_pdfs_ocr.py](tools/pdf-para-markdown/converter_pdfs_ocr.py) + [ocr_windows.ps1](tools/pdf-para-markdown/ocr_windows.ps1)) baseado em `MarkItDown` + `PyMuPDF` + motor OCR nativo do Windows (`Windows.Media.Ocr.OcrEngine`, `pt-BR`, com fallback automático para `Tesseract` no Linux/macOS) para transformar novos PDFs nativos, híbridos ou 100% escaneados em `.md` prontos para o Google Drive.
 - **Automação de Versionamento & Onboarding (`scripts/`):**
   - Scripts `subir_ambiente`, `exportar_workflows`, `importar_workflows` e `sanitizar_workflows.py` para manter o Git 100% livre de segredos pessoais.
 - **Documentação Técnica, QA e Apresentação (`docs/` e `apresentacao/`):**

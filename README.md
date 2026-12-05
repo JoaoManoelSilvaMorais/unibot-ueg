@@ -36,6 +36,7 @@ n8n (:5678 • SQLite + community node n8n-nodes-waha)
 | `config/mcp_config.example.json` | Modelo para integrar o Antigravity ao `n8n-mcp` localmente |
 | `data/base_conhecimento_ueg.csv` | Snapshot pronto com **1.690 trechos** dos 195 documentos `.md` públicos da UEG |
 | `scripts/` | Automação de setup (`subir_ambiente`), exportação sanitizada (`exportar_workflows`) e importação (`importar_workflows`) |
+| `tools/pdf-para-markdown/` | Pipeline oficial para converter novos **PDFs (incluindo escaneados com OCR automático `pt-BR`)** em `.md` prontos para o Google Drive |
 | `docs/` | Documentação técnica, instruções oficiais, critérios de qualidade, 12 casos de teste (`CT01–CT12`), plano 2026 e relatório forense `429 TPM` |
 | `apresentacao/` | Apresentação HTML/CSS interativa + `.pptx` (`dom-to-pptx`) + logo oficial SVG |
 
