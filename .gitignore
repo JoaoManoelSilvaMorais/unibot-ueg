@@ -1,0 +1,49 @@
+# ==============================================================================
+# UniBOT (UEG) — .gitignore de Segurança
+# Impede commit acidental de chaves de API, sessões WhatsApp e bancos locais
+# ==============================================================================
+
+# Variáveis de ambiente e segredos locais
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+*secret*
+*token*
+
+# Config MCP pessoal (mantenha apenas config/mcp_config.example.json versionado)
+config/mcp_config.json
+mcp_config.json
+
+# Credenciais reais exportadas (versione apenas config/credentials_template.json)
+*credentials*.json
+!config/credentials_template.json
+
+# Volumes Docker, bancos locais, sessões WhatsApp e backups privados
+volumes/
+backup*/
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+.sessions/
+waha_sessions/
+waha_media/
+n8n_data/
+pgdata/
+
+# Temporários, logs, travas Office e SO
+*.log
+tmp/
+.tmp_wf_export/
+~$*
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc
+node_modules/

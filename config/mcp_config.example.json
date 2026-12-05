@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "n8n-mcp": {
+      "serverUrl": "http://host.docker.internal:5678/mcp-server/http",
+      "headers": {
+        "Authorization": "Bearer COLE_AQUI_SEU_TOKEN_MCP_DO_N8N"
+      }
+    }
+  }
+}

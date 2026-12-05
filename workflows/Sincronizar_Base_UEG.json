@@ -1,0 +1,357 @@
+{
+  "id": "rZc7E9ji0rgqkrvQ",
+  "name": "Sincronizar Base UEG",
+  "description": "Sincroniza automaticamente todos os arquivos .md da pasta pública do Google Drive para a Data Table Base Conhecimento UEG a cada 6 horas ou manualmente.",
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "96be8893-59bc-4bc7-90e5-ef6715e19c70",
+      "name": "A Cada 6 Horas",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "19a55946-3f50-4280-b390-8df7b8eac11c",
+      "name": "Listar Pasta Drive",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "https://drive.google.com/embeddedfolderview?id=1H-38-5icQsw5O-rDHh2K3XWGoupiNalF",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": true
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "967ed7e0-376d-4987-9204-32d276ff3fb0",
+      "name": "Extrair Arquivos MD",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const htmlText = String($input.first().json.data || '');\nconst decodeHtml = (s) => s\n  .replace(/&amp;/g, '&')\n  .replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>')\n  .replace(/&quot;/g, '\"')\n  .replace(/&#39;/g, \"'\");\n\nconst regex = /id=\"entry-([a-zA-Z0-9_-]+)\"[\\s\\S]*?class=\"flip-entry-title\">([^<]+)</g;\nconst seen = new Set();\nconst out = [];\nlet match;\nwhile ((match = regex.exec(htmlText)) !== null) {\n  const file_id = match[1];\n  const titulo = decodeHtml(match[2]).trim();\n  if (!seen.has(file_id) && titulo.toLowerCase().endsWith('.md')) {\n    seen.add(file_id);\n    out.push({ json: { file_id, titulo } });\n  }\n}\nreturn out;"
+      }
+    },
+    {
+      "id": "6e16a925-889e-4010-81d0-f8e7a48f2c47",
+      "name": "Baixar Conteudo MD",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        672,
+        96
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ \"https://drive.google.com/uc?export=download&id=\" + $json.file_id }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 10,
+              "batchInterval": 200
+            }
+          },
+          "redirect": {
+            "redirect": {
+              "followRedirects": true
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "a01cb8fd-ceb5-4eb0-bede-adea2c27119a",
+      "name": "Dividir em Trechos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const meta = $('Extrair Arquivos MD').all();\nconst downloaded = $input.all();\nconst chunkSize = 3000;\nconst overlap = 300;\nconst rows = [];\n\nfor (let i = 0; i < downloaded.length; i++) {\n  const file_id = String(meta[i]?.json?.file_id || '');\n  const titulo = String(meta[i]?.json?.titulo || file_id);\n  const text = String(downloaded[i]?.json?.data || '').trim();\n  if (!text) continue;\n\n  if (text.length <= chunkSize) {\n    rows.push({ json: { file_id, titulo, chunk_index: 0, conteudo: text } });\n  } else {\n    let start = 0;\n    let idx = 0;\n    while (start < text.length) {\n      let end = Math.min(text.length, start + chunkSize);\n      if (end < text.length) {\n        const nl = text.lastIndexOf('\\n', end);\n        if (nl > start + Math.floor(chunkSize / 2)) {\n          end = nl;\n        }\n      }\n      const chunk = text.slice(start, end).trim();\n      if (chunk) {\n        rows.push({ json: { file_id, titulo, chunk_index: idx, conteudo: chunk } });\n        idx++;\n      }\n      if (end >= text.length) break;\n      start = Math.max(start + 1, end - overlap);\n    }\n  }\n}\nreturn rows;"
+      }
+    },
+    {
+      "id": "891916cf-1486-46af-9458-b9a9a2bfc932",
+      "name": "Limpar Base Antiga",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        96
+      ],
+      "parameters": {
+        "resource": "table",
+        "operation": "clear",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "VQeSdyzILP7ALdyP",
+          "cachedResultName": "Base Conhecimento UEG"
+        }
+      },
+      "executeOnce": true
+    },
+    {
+      "id": "10f6373c-b25b-4ae5-8bd9-7cebabf3af63",
+      "name": "Recuperar Trechos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1344,
+        96
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $('Dividir em Trechos').all().map(i => ({ json: i.json }));"
+      }
+    },
+    {
+      "id": "b0f5bff7-fedb-49bf-a6fd-1671b4f6aa14",
+      "name": "Inserir Trechos",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        96
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "VQeSdyzILP7ALdyP",
+          "cachedResultName": "Base Conhecimento UEG"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "file_id": "={{ $json.file_id }}",
+            "titulo": "={{ $json.titulo }}",
+            "chunk_index": "={{ $json.chunk_index }}",
+            "conteudo": "={{ $json.conteudo }}"
+          },
+          "schema": [
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "titulo",
+              "displayName": "titulo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "chunk_index",
+              "displayName": "chunk_index",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "conteudo",
+              "displayName": "conteudo",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {
+          "optimizeBulk": true
+        }
+      }
+    },
+    {
+      "id": "c1feaf8a-68c2-46cb-a4f8-6f98f750d4cf",
+      "name": "Executar Agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        192
+      ],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "A Cada 6 Horas": {
+      "main": [
+        [
+          {
+            "node": "Listar Pasta Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Listar Pasta Drive": {
+      "main": [
+        [
+          {
+            "node": "Extrair Arquivos MD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair Arquivos MD": {
+      "main": [
+        [
+          {
+            "node": "Baixar Conteudo MD",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Baixar Conteudo MD": {
+      "main": [
+        [
+          {
+            "node": "Dividir em Trechos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dividir em Trechos": {
+      "main": [
+        [
+          {
+            "node": "Limpar Base Antiga",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limpar Base Antiga": {
+      "main": [
+        [
+          {
+            "node": "Recuperar Trechos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recuperar Trechos": {
+      "main": [
+        [
+          {
+            "node": "Inserir Trechos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar Agora": {
+      "main": [
+        [
+          {
+            "node": "Listar Pasta Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp"
+  },
+  "nodeGroups": [
+    {
+      "id": "d0d16a91-09fb-418e-8a78-18f81ae3a22a",
+      "name": "Extrair do Google Drive",
+      "nodeIds": [
+        "19a55946-3f50-4280-b390-8df7b8eac11c",
+        "967ed7e0-376d-4987-9204-32d276ff3fb0",
+        "6e16a925-889e-4010-81d0-f8e7a48f2c47",
+        "a01cb8fd-ceb5-4eb0-bede-adea2c27119a"
+      ],
+      "description": "Lista a pasta pública do Google Drive, baixa todos os .md e divide em trechos pesquisáveis."
+    },
+    {
+      "id": "82a02490-4292-45fe-bd63-78a1ad0708db",
+      "name": "Atualizar Data Table",
+      "nodeIds": [
+        "891916cf-1486-46af-9458-b9a9a2bfc932",
+        "10f6373c-b25b-4ae5-8bd9-7cebabf3af63",
+        "b0f5bff7-fedb-49bf-a6fd-1671b4f6aa14"
+      ],
+      "description": "Limpa a tabela antiga e grava os novos trechos na Data Table Base Conhecimento UEG."
+    }
+  ],
+  "sourceWorkflowId": null,
+  "tags": []
+}

@@ -1,0 +1,459 @@
+{
+  "id": "yd9UgvcHfddlmrzi",
+  "name": "WhatsApp",
+  "description": null,
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "webhook",
+        "options": {}
+      },
+      "id": "node-webhook-1",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -592,
+        0
+      ],
+      "webhookId": "whatsapp-waha-webhook"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "field-session",
+              "name": "session",
+              "type": "string",
+              "value": "={{ $json.body.session }}"
+            },
+            {
+              "id": "field-event",
+              "name": "event",
+              "type": "string",
+              "value": "={{ $json.body.event }}"
+            },
+            {
+              "id": "field-chatid",
+              "name": "chatId",
+              "type": "string",
+              "value": "={{ $json.body.payload.from }}"
+            },
+            {
+              "id": "field-pushname",
+              "name": "pushName",
+              "type": "string",
+              "value": "={{ $json.body.payload._data.pushName || $json.body.payload._data.Info?.PushName || $json.body.payload._data.notifyName || '' }}"
+            },
+            {
+              "id": "field-payload-id",
+              "name": "payload_id",
+              "type": "string",
+              "value": "={{ $json.body.payload.id }}"
+            },
+            {
+              "id": "field-message",
+              "name": "message",
+              "type": "string",
+              "value": "={{ $json.body.payload.body }}"
+            },
+            {
+              "id": "field-fromme",
+              "name": "fromMe",
+              "type": "boolean",
+              "value": "={{ $json.body.payload.fromMe }}"
+            },
+            {
+              "id": "field-isgroup",
+              "name": "isGroup",
+              "type": "boolean",
+              "value": "={{ Boolean($json.body.payload?.from?.endsWith('@g.us') || $json.body.payload?._data?.Info?.IsGroup === true) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-dados-1",
+      "name": "Dados",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -352,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 3
+                },
+                "conditions": [
+                  {
+                    "id": "cond-event-message",
+                    "leftValue": "={{ $json.event }}",
+                    "operator": {
+                      "name": "filter.operator.equals",
+                      "operation": "equals",
+                      "type": "string"
+                    },
+                    "rightValue": "message"
+                  },
+                  {
+                    "id": "cond-not-group-flag",
+                    "leftValue": "={{ $json.isGroup }}",
+                    "operator": {
+                      "operation": "false",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": ""
+                  },
+                  {
+                    "id": "cond-not-gus",
+                    "leftValue": "={{ $json.chatId }}",
+                    "operator": {
+                      "operation": "notEndsWith",
+                      "type": "string"
+                    },
+                    "rightValue": "@g.us"
+                  },
+                  {
+                    "id": "cond-not-broadcast",
+                    "leftValue": "={{ $json.chatId }}",
+                    "operator": {
+                      "operation": "notEndsWith",
+                      "type": "string"
+                    },
+                    "rightValue": "@broadcast"
+                  },
+                  {
+                    "id": "cond-not-newsletter",
+                    "leftValue": "={{ $json.chatId }}",
+                    "operator": {
+                      "operation": "notEndsWith",
+                      "type": "string"
+                    },
+                    "rightValue": "@newsletter"
+                  },
+                  {
+                    "id": "cond-not-fromme",
+                    "leftValue": "={{ $json.fromMe }}",
+                    "operator": {
+                      "operation": "false",
+                      "singleValue": true,
+                      "type": "boolean"
+                    },
+                    "rightValue": ""
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "message"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-switch-1",
+      "name": "Switch",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.4,
+      "position": [
+        -112,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Dados').item.json.message }}",
+        "options": {
+          "systemMessage": "={{ $json.data }}\n\n---\nUSO OBRIGATÓRIO DA BASE DE CONHECIMENTO (SEM INTERNET):\nVocê NÃO tem acesso à internet. Para qualquer dúvida factual sobre a UEG (calendário acadêmico, telefones, cursos, resoluções, editais, portarias, relatórios, normas, datas), você DEVE chamar primeiro a ferramenta \"consultar_base_ueg\" passando palavras-chave da pergunta antes de formular a resposta.\nSe a ferramenta não retornar a informação solicitada, responda exatamente conforme a regra de incerteza das instruções centrais acima e nunca invente dados.",
+          "enableStreaming": false
+        }
+      },
+      "id": "node-ai-agent-1",
+      "name": "AI Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        288,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Dados').item.json.chatId }}",
+        "sessionTTL": 3600,
+        "contextWindowLength": 10
+      },
+      "id": "node-redis-memory-1",
+      "name": "Redis Chat Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryRedisChat",
+      "typeVersion": 1.6,
+      "position": [
+        368,
+        240
+      ],
+      "credentials": {
+        "redis": {
+          "id": "redis-local-waha-1",
+          "name": "Redis account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Chatting",
+        "operation": "Send Seen",
+        "session": "={{ $('Dados').item.json.session }}",
+        "chatId": "={{ $('Dados').item.json.chatId }}",
+        "messageId": "={{ $('Dados').item.json.payload_id }}",
+        "participant": "",
+        "requestOptions": {}
+      },
+      "id": "node-waha-seen-1",
+      "name": "WAHA - Visualizar",
+      "type": "n8n-nodes-waha.WAHA",
+      "typeVersion": 202411,
+      "position": [
+        640,
+        0
+      ],
+      "credentials": {
+        "wahaApi": {
+          "id": "waha-api-local-1",
+          "name": "WAHA account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "Chatting",
+        "operation": "Send Text",
+        "session": "={{ $('Dados').item.json.session }}",
+        "chatId": "={{ $('Dados').item.json.chatId }}",
+        "text": "={{ $('AI Agent').item.json.output }}",
+        "requestOptions": {}
+      },
+      "id": "node-waha-send-1",
+      "name": "WAHA - Responder",
+      "type": "n8n-nodes-waha.WAHA",
+      "typeVersion": 202411,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "wahaApi": {
+          "id": "waha-api-local-1",
+          "name": "WAHA account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://drive.google.com/uc?export=download&id=1HV7k-tMHKZXS3NXzvTslLsglKK-KkRFd",
+        "options": {
+          "redirect": {
+            "redirect": {}
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          }
+        }
+      },
+      "id": "node-fetch-central-md",
+      "name": "Buscar Instrucao Central",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        48,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "description": "Consulta a base de conhecimento oficial da UEG (documentos Markdown no Google Drive: calendário acadêmico, lista telefônica, resoluções, editais, portarias, relatórios de gestão). Passe palavras-chave objetivas no parâmetro consulta.",
+        "workflowId": {
+          "__rl": true,
+          "cachedResultName": "Consultar Base UEG",
+          "mode": "id",
+          "value": "S7PXOcjfmBiSZrB5"
+        },
+        "workflowInputs": {
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false,
+          "mappingMode": "defineBelow",
+          "matchingColumns": [],
+          "schema": [
+            {
+              "canBeUsedToMatch": true,
+              "defaultMatch": false,
+              "display": true,
+              "displayName": "consulta",
+              "id": "consulta",
+              "required": false,
+              "type": "string"
+            }
+          ],
+          "value": {
+            "consulta": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('consulta', 'Palavras-chave ou termos da pergunta sobre a UEG para buscar nos documentos oficiais', 'string') }}"
+          }
+        }
+      },
+      "id": "node-tool-kb-ueg",
+      "name": "consultar_base_ueg",
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        560,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.1-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        208
+      ],
+      "id": "f0b3f44a-9e64-4601-93c3-fcca43b7a0b2",
+      "name": "Google Gemini Chat Model"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Dados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dados": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redis Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "WAHA - Visualizar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WAHA - Visualizar": {
+      "main": [
+        [
+          {
+            "node": "WAHA - Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Buscar Instrucao Central",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Instrucao Central": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "consultar_base_ueg": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "availableInMCP": true,
+    "binaryMode": "separate",
+    "executionTimeout": 180
+  },
+  "meta": {
+    "aiBuilderAssisted": true,
+    "builderVariant": "mcp",
+    "templateCredsSetupCompleted": true
+  },
+  "nodeGroups": [],
+  "sourceWorkflowId": null,
+  "tags": []
+}
